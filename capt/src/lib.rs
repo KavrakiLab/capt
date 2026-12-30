@@ -665,8 +665,7 @@ where
             return Err(NewCaptError::NonFinite);
         }
 
-        // Queries look for points within `radius + r_point` of their center, so the affordance
-        // buffers have to be built for those distances rather than for the query radii alone.
+        // expand query ranges by r_point
         let r_range = (r_range.0 + r_point, r_range.1 + r_point);
 
         let mut tests = vec![A::INFINITY; n2 - 1].into_boxed_slice();
@@ -1525,11 +1524,10 @@ mod tests {
     }
 
     #[test]
-    fn point_radius_reaches_other_cell() {
+    fn point_radius_across_cells() {
         let points = [[0.0, 0.0], [1.0, 10.0]];
         let capt = Capt::<2>::with_point_radius(&points, (0.0, 0.1), 0.5, 1);
 
-        // This center falls in the cell of the second point, but the first one is only 0.55 away.
         assert!(capt.collides(&[0.55, 0.0], 0.1));
     }
 
