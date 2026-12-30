@@ -529,6 +529,7 @@ where
     ///
     /// `r_range` is a `(minimum, maximum)` pair containing the lower and upper bound on the
     /// radius of the balls which will be queried against the tree.
+    /// These bounds do not include `r_point`.
     /// `n_lanes` is the number of SIMD lanes to be used by this tree, and may be 1 for
     /// single-element batch requests.
     ///
@@ -614,6 +615,7 @@ where
     ///
     /// `r_range` is a `(minimum, maximum)` pair containing the lower and upper bound on the
     /// radius of the balls which will be queried against the tree.
+    /// These bounds do not include `r_point`.
     /// `n_lanes` is the number of SIMD lanes to be used by this tree, and may be 1 for
     /// single-element batch requests.
     ///
@@ -662,6 +664,10 @@ where
         if points.iter().any(|p| p.iter().any(|x| !x.is_finite())) {
             return Err(NewCaptError::NonFinite);
         }
+
+        // Queries look for points within `radius + r_point` of their center, so the affordance
+        // buffers have to be built for those distances rather than for the query radii alone.
+        let r_range = (r_range.0 + r_point, r_range.1 + r_point);
 
         let mut tests = vec![A::INFINITY; n2 - 1].into_boxed_slice();
 
@@ -1516,6 +1522,41 @@ mod tests {
         let capt: Capt<_, _, u32> = Capt::with_point_radius(&points, r_range, 0.5, 8);
         assert!(capt.collides(&[0.6, 0.0], 0.2));
         assert!(!capt.collides(&[0.6, 0.0], 0.05));
+    }
+
+    #[test]
+    fn point_radius_reaches_other_cell() {
+        let points = [[0.0, 0.0], [1.0, 10.0]];
+        let capt = Capt::<2>::with_point_radius(&points, (0.0, 0.1), 0.5, 1);
+
+        // This center falls in the cell of the second point, but the first one is only 0.55 away.
+        assert!(capt.collides(&[0.55, 0.0], 0.1));
+    }
+
+    #[test]
+    fn fuzz_point_radius() {
+        const R: f32 = 0.1;
+        const R_POINT: f32 = 0.1;
+        let mut rng = SmallRng::seed_from_u64(42);
+        let points: Vec<[f32; 3]> = (0..1000)
+            .map(|_| array::from_fn(|_| rng.random_range(-1.0..1.0)))
+            .collect();
+        let t = Capt::<3>::with_point_radius(&points, (0.0, R), R_POINT, 8);
+
+        for _ in 0..5_000 {
+            let p: [f32; 3] = array::from_fn(|_| rng.random_range(-1.0..1.0));
+            let r = rng.random_range(0.0..R);
+            let collides = points
+                .iter()
+                .any(|a| distsq(*a, p) <= (r + R_POINT).square());
+            assert_eq!(collides, t.collides(&p, r), "center {p:?}, radius {r}");
+            #[cfg(feature = "simd")]
+            assert_eq!(
+                collides,
+                t.collides_simd(&p.map(Simd::<f32, 8>::splat), Simd::splat(r)),
+                "center {p:?}, radius {r}"
+            );
+        }
     }
 
     #[test]
