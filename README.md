@@ -68,6 +68,15 @@ To use the SIMD-parallel features of CAPTs, make sure to include it as a feature
 cargo add capt --features simd
 ```
 
+## LLM and contribution policy
+
+This project welcomes contributions from anyone.
+You can use your favorite LLM-assisted coding tools, such as Mistral Vibe or Claude Code, to assist in the coding of any contributions.
+However, in the interest of the maintainers' time, we ask that you **don't submit any LLM-written prose, such as documentation, comments, or PR descriptions**.
+Comprehending LLM-written prose is a bad use of maintainer time and doesn't communicate author intent.
+Instead, we recommend that you manually review the code submitted by your agent and write up documentation yourself.
+If you send a fully LLM-written PR or issue, expect it to be dismissed out of hand.
+
 ## License
 
 This work is licensed to you under the Apache 2.0 license.
